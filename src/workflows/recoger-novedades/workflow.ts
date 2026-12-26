@@ -27,7 +27,7 @@ export default defineWorkflow({
     }
 
     const nuevas = await step('guardar-nuevas', z.array(z.string()), () => guardarNuevas(datos, lote));
-    enqueue({ workflow: filtrarNovedades.name, input: { eventId: `filtrar-novedades:${input.eventId}`, dia: input.dia, avisar: true } });
+    enqueue({ workflow: filtrarNovedades.name, input: { eventId: `filtrar-novedades:${input.eventId}`, dia: input.dia, avisar: true, fallidas: fallidas.map(fallida => fallida.fuente) } });
     return { fuentes: fuentes.length, nuevas: nuevas.length, fallidas };
   },
 });

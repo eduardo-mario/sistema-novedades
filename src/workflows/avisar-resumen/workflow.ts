@@ -17,7 +17,11 @@ export default defineWorkflow({
     await external('avisar-movil', z.boolean(), async () => {
       await aviso.enviar({
         titulo: resumen.titulos.length === 1 ? '1 novedad para ti' : `${resumen.titulos.length} novedades para ti`,
-        texto: resumen.titulos.length ? resumen.titulos.slice(0, 10).join('\n') : 'Hoy no ha pasado nada tu filtro.',
+        texto: [
+          resumen.titulos.length ? resumen.titulos.slice(0, 10).join('\n') : 'Hoy no ha pasado nada tu filtro.',
+          input.fallidas.length ? `⚠️ No he podido leer: ${input.fallidas.join(', ')}` : '',
+          input.sinFiltrar ? `⚠️ Sin filtrar todavía: ${input.sinFiltrar} (se reintentará en la próxima vuelta)` : '',
+        ].filter(Boolean).join('\n'),
       });
       return true;
     });

@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { appendFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { crearMotor } from '../src/runtime/engine.ts';
 import { workflows } from '../src/workflows/registry.ts';
 import { todas } from '../src/modules/novedades/index.ts';
+import { horaPasada } from '../src/runtime/tiempo.ts';
 import { reciente, sistemaDePrueba } from './ayuda.ts';
 
 const rapido = { veces: 2, esperaMs: 1 };
@@ -65,4 +66,42 @@ test('si Claude falla, avisa del fallo, y lo pendiente se filtra en la vuelta si
   assert.deepEqual(hechas.map(ejecucion => ejecucion.estado), ['completada', 'completada', 'completada']);
   assert.deepEqual(llamadas.avisos.at(-1), { titulo: '1 novedad para ti', texto: '• IA (blog)' });
   assert.equal(llamadas.lector, 1);
+});
+
+test('el aviso cuenta las fuentes que no se han podido leer', async () => {
+  const { sistema, llamadas } = await sistemaDePrueba({ leidas: { blog: [reciente('IA', 'https://blog.example.com/1')] } });
+  await appendFile(join(sistema.raiz, 'config', 'fuentes.md'), '\n- caida: https://caida.example.com/feed');
+  const motor = crearMotor({ workflows, sistema, reintentos: rapido, log: silencio });
+  motor.encolar({ workflow: 'recoger-novedades', input: { eventId: 'x', dia: '2026-12-15' } });
+  await motor.terminar();
+  assert.match(llamadas.avisos[0]!.texto, /No he podido leer: caida/);
+});
+
+test('si faltan veredictos, guarda los que llegan y deja el resto pendiente', async () => {
+  const { sistema, llamadas } = await sistemaDePrueba({ leidas: { blog: [reciente('IA 1', 'https://blog.example.com/1'), reciente('IA 2', 'https://blog.example.com/2')] } });
+  sistema.ia = { async filtrar({ novedades }) { return [{ id: novedades[0]!.id, pasa: true, motivo: 'prueba' }]; } };
+  const motor = crearMotor({ workflows, sistema, reintentos: rapido, log: silencio });
+  motor.encolar({ workflow: 'recoger-novedades', input: { eventId: 'x', dia: '2026-12-15' } });
+  await motor.terminar();
+  assert.equal((await todas(sistema.datos)).filter(novedad => !novedad.veredicto).length, 1);
+  assert.match(llamadas.avisos[0]!.texto, /Sin filtrar todavía: 1/);
+});
+
+test('un lote que falla no impide filtrar los demás', async () => {
+  const leidas = Array.from({ length: 25 }, (_, n) => reciente(`IA ${n}`, `https://blog.example.com/${n}`));
+  const { sistema, llamadas } = await sistemaDePrueba({ leidas: { blog: leidas } });
+  sistema.ia = { async filtrar({ novedades }) {
+    if (novedades.length === 20) throw new Error('lote roto');
+    return novedades.map(novedad => ({ id: novedad.id, pasa: true, motivo: 'prueba' }));
+  } };
+  const motor = crearMotor({ workflows, sistema, reintentos: rapido, log: silencio });
+  motor.encolar({ workflow: 'recoger-novedades', input: { eventId: 'x', dia: '2026-12-15' } });
+  await motor.terminar();
+  assert.equal((await todas(sistema.datos)).filter(novedad => novedad.veredicto).length, 5);
+  assert.match(llamadas.avisos[0]!.texto, /Sin filtrar todavía: 20/);
+});
+
+test('una rutina diaria perdida se reconoce en la hora local', () => {
+  assert.equal(horaPasada('30 7 * * *', new Date('2026-12-15T07:29:00Z'), 'Atlantic/Canary'), false);
+  assert.equal(horaPasada('30 7 * * *', new Date('2026-12-15T09:00:00Z'), 'Atlantic/Canary'), true);
 });

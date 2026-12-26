@@ -7,8 +7,8 @@ import { workflows } from '../src/workflows/registry.ts';
 import { todas } from '../src/modules/novedades/index.ts';
 import { sistemaDePrueba } from './ayuda.ts';
 
-test('el webhook guardar-enlace pide la clave, guarda el enlace y lo filtra', async () => {
-  const { sistema } = await sistemaDePrueba({ leidas: {} });
+test('el webhook guardar-enlace pide la clave, guarda el enlace y lo da por bueno sin filtrar', async () => {
+  const { sistema, llamadas } = await sistemaDePrueba({ leidas: {} });
   const motor = crearMotor({ workflows, sistema, reintentos: { veces: 1, esperaMs: 1 }, log: () => {} });
   const servidor = crearServidorHttp(motor, sistema, { env: { WEBHOOK_SECRETO: 'clave' }, log: () => {} });
   await new Promise<void>(listo => servidor.listen(0, '127.0.0.1', listo));
@@ -24,5 +24,6 @@ test('el webhook guardar-enlace pide la clave, guarda el enlace y lo filtra', as
 
   const [guardada] = await todas(sistema.datos);
   assert.equal(guardada!.titulo, 'Título de https://example.com/ia');
-  assert.notEqual(guardada!.veredicto, null);
+  assert.equal(guardada!.veredicto?.pasa, true);
+  assert.equal(llamadas.claude, 0);
 });

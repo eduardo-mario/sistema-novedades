@@ -19,15 +19,27 @@ export default defineWorkflow({
     const pendientes = await step('preparar', z.array(novedadSchema), async () => (await todas(datos)).filter(novedad => !novedad.veredicto));
 
     let pasan = 0;
+    let revisadas = 0;
+    let ultimoError: unknown;
     for (let inicio = 0; inicio < pendientes.length; inicio += POR_LOTE) {
       const numero = inicio / POR_LOTE + 1;
       const lote = pendientes.slice(inicio, inicio + POR_LOTE).map(({ id, titulo, fuente, resumen }) => ({ id, titulo, fuente, resumen }));
-      const veredictos = await external(`claude:lote-${numero}`, z.array(veredictoSchema), () => ia.filtrar({ criterios, novedades: lote }));
-      await step(`guardar:lote-${numero}`, z.number(), () => guardarVeredictos(datos, veredictos, input.dia));
-      pasan += veredictos.filter(veredicto => veredicto.pasa).length;
+      try {
+        const veredictos = await external(`claude:lote-${numero}`, z.array(veredictoSchema), () => ia.filtrar({ criterios, novedades: lote }));
+        await step(`guardar:lote-${numero}`, z.number(), () => guardarVeredictos(datos, veredictos, input.dia));
+        revisadas += veredictos.length;
+        pasan += veredictos.filter(veredicto => veredicto.pasa).length;
+      } catch (error) {
+        // Un lote que falla no para los demás: queda pendiente.
+        ultimoError = error;
+      }
     }
+    // Si no ha salido ni uno, la ejecución ha fallado de verdad.
+    if (pendientes.length && revisadas === 0) throw ultimoError;
 
-    if (input.avisar) enqueue({ workflow: avisarResumen.name, input: { eventId: `avisar-resumen:${input.eventId}`, dia: input.dia } });
-    return { revisadas: pendientes.length, pasan };
+    if (input.avisar) enqueue({ workflow: avisarResumen.name, input: {
+      eventId: `avisar-resumen:${input.eventId}`, dia: input.dia, fallidas: input.fallidas, sinFiltrar: pendientes.length - revisadas,
+    } });
+    return { revisadas, pasan };
   },
 });

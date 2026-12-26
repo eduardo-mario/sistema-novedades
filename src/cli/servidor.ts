@@ -1,7 +1,7 @@
 import { crearSistema } from './sistema.ts';
 import { crearServidorHttp } from '../http/servidor.ts';
 import { schedules } from '../schedules/registry.ts';
-import { tocaCron } from '../runtime/tiempo.ts';
+import { horaPasada, tocaCron } from '../runtime/tiempo.ts';
 
 /** El sistema encendido: mira cada minuto si toca alguna rutina y escucha los webhooks. Es lo que corre en el servidor. */
 const { motor, sistema } = crearSistema(process.env);
@@ -18,6 +18,11 @@ function revisarRutinas() {
   for (const rutina of rutinas) {
     if (tocaCron(rutina.cron, ahora, rutina.zona)) motor.encolar({ workflow: rutina.schedule.workflow.name, input: rutina.input(ahora) });
   }
+}
+// Si el servidor estaba apagado a su hora, se hace ahora. Si ya se hizo hoy, el motor no la repite.
+for (const rutina of rutinas) {
+  const ahora = new Date();
+  if (horaPasada(rutina.cron, ahora, rutina.zona)) motor.encolar({ workflow: rutina.schedule.workflow.name, input: rutina.input(ahora) });
 }
 const reloj = setInterval(revisarRutinas, 15_000);
 revisarRutinas();

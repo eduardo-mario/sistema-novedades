@@ -38,8 +38,9 @@ export function crearFiltroClaude(opciones: { modelo: string; ejecutable?: strin
       if (respuesta.is_error) throw new Error(`Claude ha respondido con un error: ${respuesta.result}`);
       const { veredictos } = respuestaSchema.parse(respuesta.structured_output);
       const ids = new Set(novedades.map(novedad => novedad.id));
-      const validos = veredictos.filter(veredicto => ids.has(veredicto.id));
-      if (validos.length < ids.size) throw new Error(`Claude ha dejado ${ids.size - validos.length} novedades sin veredicto`);
+      // Se aprovechan los que vengan bien; lo que falte queda pendiente para la próxima vuelta.
+      const validos = [...new Map(veredictos.filter(veredicto => ids.has(veredicto.id)).map(veredicto => [veredicto.id, veredicto])).values()];
+      if (validos.length === 0) throw new Error('Claude no ha devuelto ningún veredicto válido');
       return validos;
     },
   };

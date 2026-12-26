@@ -9,7 +9,7 @@ Es la primera pieza de un sistema que trabaja sin ti. Las demás se montan igual
 ```
 ENTRADAS                    EL SISTEMA (tu servidor)                 TÚ
 rutina de las 8:00   →      recoger → Claude filtra → resumir   →    aviso en el móvil
-webhook (un enlace   →      guardar → Claude filtra             ←→   tu Claude de siempre,
+webhook (un enlace   →      guardar (pasa siempre)              ←→   tu Claude de siempre,
  que te mandas)                                                      conectado por MCP
 ```
 

@@ -12,10 +12,10 @@ Comprobado: 16 de 16 pruebas pasan, sin errores de tipos, 0 vulnerabilidades en 
 
 ## Fiabilidad (primero)
 
-- [ ] Recuperar la rutina al arrancar si el servidor estaba apagado a su hora.
-- [ ] Incluir en el aviso las fuentes que han fallado.
-- [ ] Guardar los veredictos válidos de un lote y dejar pendientes los que falten.
-- [ ] Que los enlaces guardados a mano pasen siempre el filtro.
+- [x] Recuperar la rutina al arrancar si el servidor estaba apagado a su hora.
+- [x] Incluir en el aviso las fuentes que han fallado.
+- [x] Guardar los veredictos válidos de un lote y dejar pendientes los que falten.
+- [x] Que los enlaces guardados a mano pasen siempre el filtro.
 
 ## Endurecimiento
 

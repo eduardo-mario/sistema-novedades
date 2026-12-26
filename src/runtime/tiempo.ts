@@ -35,3 +35,11 @@ function encaja(campo: string, valor: number): boolean {
     return desde !== undefined && valor >= desde && valor <= fin! && (valor - desde) % cada === 0;
   });
 }
+
+/** Si la hora de una rutina diaria ("minuto hora * * *") ya ha pasado hoy en esa zona. */
+export function horaPasada(cron: string, fecha: Date, zona: string): boolean {
+  const [minuto, hora, ...resto] = cron.trim().split(/\s+/);
+  if (resto.join(' ') !== '* * *') return false;
+  const ahora = new Intl.DateTimeFormat('en-GB', { timeZone: zona, hourCycle: 'h23', hour: '2-digit', minute: '2-digit' }).format(fecha);
+  return ahora >= `${hora!.padStart(2, '0')}:${minuto!.padStart(2, '0')}`;
+}
